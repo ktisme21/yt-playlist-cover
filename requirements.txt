@@ -1,0 +1,13 @@
+langgraph>=1.0
+langchain-core>=1.0
+langchain-ollama
+langchain-chroma
+chromadb
+pydantic>=2
+pillow>=10.1
+requests
+python-dotenv
+streamlit
+pytest
+# optional, only if IMAGE_PROVIDER=openai
+openai
