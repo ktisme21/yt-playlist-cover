@@ -1,0 +1,7 @@
+-> fetch (clean the noise like "Official Video/ Music Video")
+-> analyze_vibe (LangChain LLM node 1)
+-> retrieve styles (RAG LLM node 2 + chromadb)
+-> build prompt (LangChain LLM node 3) -- prompt to generate image
+-> generate cover (image + title)
+-> auto check (checks the file)
+-> human review (like/dislike)
