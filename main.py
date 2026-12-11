@@ -29,11 +29,11 @@ def fetch_tracks(state):                                   # CHANGED: no longer 
 
 # node 1
 class VibeOutput(BaseModel):
-    title: str = Field(description="Short, catchy playlist title, e.g. 'Never Gonna Give You Up'")
+    title: str = Field(description="Short, original playlist title in Gen Z slang, 5-7 words. Never an artist or song name")
     mood: list[str] = Field(description="list of moods, e.g. ['romantic', 'upbeat', 'nostalgic']")
     genre: str = Field(description="Main genre")
     palette: list[str] = Field(description="list of hex colors, e.g. ['#ff0000', '#00ff00']")
-    subject: str = Field(description="main subject of the cover, e.g. 'a car', 'a city skyline', 'a person'")
+    subject: str = Field(description="main subject of the cover, e.g. 'a car', 'a city skyline', 'a person', 'a cartoon'")
 
 
 class State(TypedDict, total=False):
@@ -43,13 +43,12 @@ class State(TypedDict, total=False):
     vibe: dict
     cover_path: str
 
-SYSTEM = """You are a music curator and album-art director.
-From a playlist's tracklist, describe its overall vibe for a cover image.
+SYSTEM = """You are a music curator and album-art director. From a playlist's tracklist, describe its overall vibe for a cover image.
 Rules:
-- The title must be original with genz slang.
+- The title must be original, in Gen Z slang.
 - The subject must be ONE object or scene. Never brands, logos or text."""
 
-vibe_llm = ChatOllama(model="llama3.2", temperature=1.0).with_structured_output(VibeOutput)
+vibe_llm = ChatOllama(model="llama3.2", temperature=0.9).with_structured_output(VibeOutput)
 
 # tracks = "Kavinsky - Nightcall\nThe Midnight - Sunset\nFM-84 - Running in the Night" #dummy
 # result = structured.invoke(f"Describe the vibe of this playlist for a cover image:\n{tracks}")
