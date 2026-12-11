@@ -31,3 +31,8 @@ class VibeOutput(BaseModel):
 
 
     **vector database (stores sentence embeddings: one vector per chunk, produced by a transformer and pooled into a single vector) and vector search:
+
+
+limitations:
+ din analyze the songs or read the lyrics - need to be solved and lyrics are copyrighted, x scraping
+ plan: scrape from yt comments but there are still noise on it
