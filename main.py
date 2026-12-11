@@ -49,7 +49,7 @@ Rules:
 - The title must be original with genz slang.
 - The subject must be ONE object or scene. Never brands, logos or text."""
 
-vibe_llm = ChatOllama(model="llama3.2", temperature=0.7).with_structured_output(VibeOutput)
+vibe_llm = ChatOllama(model="llama3.2", temperature=1.0).with_structured_output(VibeOutput)
 
 # tracks = "Kavinsky - Nightcall\nThe Midnight - Sunset\nFM-84 - Running in the Night" #dummy
 # result = structured.invoke(f"Describe the vibe of this playlist for a cover image:\n{tracks}")
