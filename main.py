@@ -1,10 +1,14 @@
 from typing import TypedDict
 import re
+import json
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.graph import StateGraph, START, END
 from pydantic import BaseModel, Field
-from langchain_ollama import ChatOllama
+from langchain_ollama import ChatOllama, OllamaEmbeddings
+from langchain_chroma import Chroma
+from langchain_core.documents import Document
+
 
 NOISE = re.compile(r"\s*[\(\[][^\)\]]*(official|video|audio|lyric|4k|hd|mv)[^\)\]]*[\)\]]",
                    re.IGNORECASE)
@@ -41,6 +45,7 @@ class State(TypedDict, total=False):
     tracks: list[str]
     artists: list[str]                                     # NEW
     vibe: dict
+    styles: list[dict]
     cover_path: str
 
 SYSTEM = """You are a music curator and album-art director. From a playlist's tracklist, describe its overall vibe for a cover image.
@@ -68,6 +73,46 @@ def analyze_vibe(state):
     print("vibe", result)
     return {"vibe": result.model_dump()}  # real_result
 
+
+#  node 2: styles
+# [0.12, -0.53, 0.88, ... 768 numbers] 
+emb = OllamaEmbeddings(model="nomic-embed-text")
+db = Chroma(collection_name="cover_styles", embedding_function=emb,
+            persist_directory="chroma_db")
+
+def build_index():
+    # load the data
+    rows = [json.loads(line) for line in open("data/styles.jsonl", encoding="utf-8") if line.strip()]
+
+    # create page context and metadata for each row and add to the database
+    if not rows:
+        raise SystemExit("data/styles.jsonl is empty: did you save it?")
+    docs = [Document(page_content=f"{r['genres']} | {r['moods']} | {r['text']}",
+                     metadata={"genres": r["genres"], "rule": r["text"]})
+            for r in rows]
+    db.add_documents(docs, ids=[r["id"] for r in rows])
+    print("indexed", len(docs), "styles")
+
+if not db.get(limit=1)["ids"]:                              # NEW: only build when the shelf is empty
+    build_index()
+
+# change to query and select the top 3 most similar styles for each query
+# for query in ["synthwave | nostalgic, neon | retro car",
+#               "lo-fi | calm, cozy | coffee cup",
+#               "metal | aggressive | iron skull"]:
+#     print("\nQUERY:", query)
+#     for doc, score in db.similarity_search_with_score(query, k=3):
+#         print(f"  {score:.3f}  {doc.metadata['genres']}  →  {doc.metadata['rule'][:50]}")
+
+def retrieve_styles(state):                                 # NEW: the actual node
+    v = state["vibe"]
+    query = f"{v['genre']} | {', '.join(v['mood'])} | {v['subject']}"
+    hits = db.similarity_search(query, k=3)
+    styles = [h.metadata["rule"] for h in hits]
+    print("query:", query)
+    print("styles:", styles)
+    return {"styles": styles}
+
 def generate_cover(state):
     print("cover for", state["vibe"]["title"])
     return {"cover_path": "cover.jpg"}
@@ -75,11 +120,19 @@ def generate_cover(state):
 g = StateGraph(State)
 g.add_node("fetch", fetch_tracks)
 g.add_node("vibe", analyze_vibe)
+g.add_node("styles", retrieve_styles)
 g.add_node("cover", generate_cover)
 g.add_edge(START, "fetch")
 g.add_edge("fetch", "vibe")
-g.add_edge("vibe", "cover")
+g.add_edge("vibe", "styles")
+g.add_edge("styles", "cover")    
 g.add_edge("cover", END)
+graph = g.compile()
 
-text = open("tracks.txt").read()                           # CHANGED: real input
-print(g.compile().invoke({"tracklist_text": text}))
+if __name__ == "__main__":
+    text = open("tracks.txt", encoding="utf-8").read()                # CHANGED: encoding fixes â€¢
+    final = graph.invoke({"tracklist_text": text})
+    print("\nFINAL STATE:")
+    for key, value in final.items():
+        if key != "tracklist_text":
+            print(f"  {key}: {value}")
