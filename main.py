@@ -46,7 +46,8 @@ class State(TypedDict, total=False):
 SYSTEM = """You are a music curator and album-art director. From a playlist's tracklist, describe its overall vibe for a cover image.
 Rules:
 - The title must be original, in Gen Z slang.
-- The subject must be ONE object or scene. Never brands, logos or text."""
+- The subject must be ONE object or scene. Never brands, logos or text.
+- It mmust in cartoon style, with a limited color palette."""
 
 vibe_llm = ChatOllama(model="llama3.2", temperature=0.9).with_structured_output(VibeOutput)
 

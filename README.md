@@ -39,6 +39,30 @@ node 2: (RAG + chromedb)
 - state["styles"]
 
 
+Phase 1
+"styles.jsonl card: genres + moods + text
+        ↓
+page_content = "synthwave, retrowave | nostalgic, neon, night | Neon grid horizon..."
+        ↓ the librarian (nomic-embed-text) turns ONLY page_content into numbers
+[0.12, -0.53, 0.88, ...]
+        ↓
+saved on the shelf: id + numbers + page_content + metadata"
+
+
+Phase 2
+vibe → query text "synthwave | nostalgic, neon | retro car"
+        ↓ the same librarian turns the query into numbers
+[0.10, -0.49, 0.91, ...]
+        ↓ compared with every card's numbers on the shelf
+        ↓ the 3 closest cards come back
+read their metadata["rule"] → state["styles"]
+
+
+page_content(numbers) + metadata(sticky note)
+** turn each style card (genre, mood, text) into numbers and put the cards on my chroma shelf, with the rule saved as metadata
+** then for each playlist, i turn the vibe into query and embed it with numbers, find the closest number and read their rules from the metadata
+
+
 goal: reinforcement learning/other learning (like/dislike)
 
 
