@@ -63,10 +63,49 @@ page_content(numbers) + metadata(sticky note)
 ** then for each playlist, i turn the vibe into query and embed it with numbers, find the closest number and read their rules from the metadata
 
 
+node 3:
+node 5: generate_cover (Pillow, no AI yet)
+
+background (placeholder for the real AI image later)
+- convert palette hex → RGB numbers (hex_to_rgb)
+    - "#FF2E88" → (255, 46, 136); int("FF", 16) reads base-16
+- create a blank 1024×1024 canvas: Image.new("RGB", (1024, 1024))
+- ImageDraw.Draw(img) = the "pen" that draws on the canvas
+- vertical gradient: blend top colour → bottom colour line by line
+    - t = y / SIZE → 0.0 at the top, 1.0 at the bottom
+- add soft circles on a transparent RGBA layer, blur them (GaussianBlur)
+    - RGBA = RGB + alpha (transparency: 0 invisible, 255 solid)
+- alpha_composite → lay the transparent layer on the background
+- kept in its own function (make_background) → swap for a real image API later without touching the rest
+
+title overlay
+- AI image models garble text → draw the title with Pillow instead (always spelled right)
+- dark semi-transparent band over the bottom 25% → white text always readable, whatever the colours
+    - matches the prompt rule "leave an empty area at the bottom for the title"
+- textwrap.wrap(title.upper(), width=16)[:2] → max 2 lines
+- font size depends on line count (90 for 1 line, 72 for 2)
+- load_font: try Windows Arial Bold, then Mac, then Pillow's default (works on any computer)
+- centre the text horizontally (textlength) and vertically inside the band (getbbox for line height)
+
+save
+- Path("outputs") / "cover.jpg" → builds the path correctly on Windows and Mac
+- mkdir(exist_ok=True) → create the folder if missing, no error if it exists
+- save as JPEG quality 90 → small file (well under the 2 MB limit), opens anywhere
+- return {"cover_path": ...} → the next node knows where the file is
+- outputs/ added to .gitignore (generated files don't go in Git)
+
+checks
+- opened the file (start outputs\cover.jpg): square? palette colours? title readable and centred?
+- tested a long title → wraps to 2 lines
+- random.seed(...) → same "random" picture each run (useful for testing)
+
+lessons
+- code handles exact things (colours, text, size); the AI handles creative things (the picture)
+- separate the replaceable part (background) from the fixed part (title, saving)
+
+
 goal: reinforcement learning/other learning (like/dislike)
 
-
-"classical art + trend"
 
 
 exp:

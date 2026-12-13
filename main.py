@@ -1,9 +1,10 @@
-from typing import TypedDict
+from typing import TypedDict, Annotated
 import re
 import json
-
+import operator
 import random
 import textwrap
+import shutil
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -12,6 +13,7 @@ from pydantic import BaseModel, Field
 from langchain_ollama import ChatOllama, OllamaEmbeddings
 from langchain_chroma import Chroma
 from langchain_core.documents import Document
+from langgraph.types import interrupt, Command
 
 
 NOISE = re.compile(r"\s*[\(\[][^\)\]]*(official|video|audio|lyric|4k|hd|mv)[^\)\]]*[\)\]]",
@@ -33,13 +35,20 @@ def split_names(artist):
     parts = re.split(r"\s+(?:feat\.?|ft\.?|&|x|and|with)\s+|,", artist, flags=re.IGNORECASE)
     return [p.strip() for p in parts if p.strip()]
 
-def fetch_tracks(state):                                   # CHANGED: no longer fake
+def fetch_tracks(state):
+    if not tracks:
+        print("no tracks found in state; did you forget to set tracklist_text?")
     text = state.get("tracklist_text", "")
     tracks = [clean_title(line) for line in text.splitlines()]
     tracks = [t for t in tracks if t]                      # drop empty lines
     artists = sorted({name for t in tracks for name in split_names(split_artist(t)[0])})
     print("fetched", len(tracks), "tracks; artists:", artists)
     return {"tracks": tracks, "artists": artists}
+
+def route_after_fetch(state):
+    if state["tracks"]:          # a non-empty list counts as True
+        return "has_tracks"
+    return "empty"
 
 # node 1
 class VibeOutput(BaseModel):
@@ -50,13 +59,19 @@ class VibeOutput(BaseModel):
     subject: str = Field(description="ONE object or scene, max 12 words, e.g. 'a glossy cherry ice cream'. No people, faces, text, lyrics or screens with words")
 
 class State(TypedDict, total=False):
-    tracklist_text: str                                    # NEW: the input
+    tracklist_text: str
     tracks: list[str]
-    artists: list[str]                                     # NEW
+    artists: list[str]
     vibe: dict
     styles: list[dict]
     cover_path: str
     image_prompt: str 
+    attempts: int
+    cover_path: str
+    approved: bool
+    feedback_history: Annotated[list[str], operator.add]
+    final_path: str
+    status: str
 
 SYSTEM = """You are a music curator and album-art director. From a playlist's tracklist, describe its overall vibe for a cover image.
 Rules:
@@ -64,7 +79,7 @@ Rules:
 - The subject must be ONE object or scene. Never brands, logos or text.
 - It mmust in cartoon style, with a limited color palette."""
 
-vibe_llm = ChatOllama(model="llama3.2", temperature=0.9).with_structured_output(VibeOutput)
+vibe_llm = ChatOllama(model="llama3.2", temperature=1.0).with_structured_output(VibeOutput)
 
 # tracks = "Kavinsky - Nightcall\nThe Midnight - Sunset\nFM-84 - Running in the Night" #dummy
 # result = structured.invoke(f"Describe the vibe of this playlist for a cover image:\n{tracks}")
@@ -169,15 +184,22 @@ def build_prompt(state):
         "Style rules to follow:\n- " + "\n- ".join(state["styles"])
         
     )
+
+    feedback = state.get("feedback_history", [])
+    if feedback:                                      # NEW
+        user_msg += "\n\nFeedback on earlier covers (fix ALL of these):\n- " + "\n- ".join(feedback)
+
     result = prompt_llm.invoke([
         SystemMessage(content=PROMPT_SYSTEM),
         HumanMessage(content=user_msg)
     ])
     prompt = remove_names(result.content, state["artists"])
     prompt += " No text, no letters, no people. Square 1:1 composition."
-    print("image prompt:", prompt)
-    return {"image_prompt": prompt}
+    attempt = state.get("attempts", 0) + 1
+    print(f"attempt {attempt} prompt:", prompt)
+    return {"image_prompt": prompt, "attempt": attempt}
 
+# node 3: generate cover image          
 SIZE = 1024
 
 def make_background(palette):
@@ -238,11 +260,44 @@ def generate_cover(state):
     img = make_background(vibe["palette"])     # later: replace with a real AI image from state["image_prompt"]
     img = add_title(img, vibe["title"])
 
-    path = Path("outputs") / "cover.jpg"
+    path = Path("outputs") / f"attempt_{state['attempt']}.jpg"
     path.parent.mkdir(exist_ok=True)           # create the outputs/ folder if it doesn't exist
     img.save(path, "JPEG", quality=90)
     print("saved cover:", path)
     return {"cover_path": str(path)}
+
+def human_review(state):
+    decision = interrupt({
+        "cover_path": state["cover_path"],
+        "title": state["vibe"]["title"],
+        "attempt": state["attempt"],
+    })
+
+    if decision["approved"]:
+        return {"approved": True}
+    fb = decision.get("feedback") or "user disliked it (no reason given)"
+    return {"approved": False,
+            "feedback_history": [f"attempt {state['attempt']}: {fb}"]}
+
+
+def save_final(state):
+    final = Path("outputs") / "final_cover.jpg"
+    shutil.copyfile(state["cover_path"], final)      # copy the approved attempt
+    print("approved! saved:", final)
+    return {"final_path": str(final), "status": "approved"}
+
+def give_up(state):
+    print(f"no cover approved after {state['attempt']} attempts")
+    return {"status": "gave up"}                     # nothing is finalised
+
+MAX_ATTEMPTS = 3
+
+def route_after_review(state):
+    if state["approved"]:
+        return "approved"
+    if state["attempt"] < MAX_ATTEMPTS:
+        return "retry"
+    return "give_up"
 
 g = StateGraph(State)
 g.add_node("prompt", build_prompt)
@@ -250,18 +305,46 @@ g.add_node("fetch", fetch_tracks)
 g.add_node("vibe", analyze_vibe)
 g.add_node("styles", retrieve_styles)
 g.add_node("cover", generate_cover)
+g.add_node("review", human_review)
+g.add_node("save_final", save_final)
+g.add_node("give_up", give_up)
 g.add_edge(START, "fetch")
-g.add_edge("fetch", "vibe")
+g.add_conditional_edges(
+    "fetch",
+    route_after_fetch,
+    {"has_tracks": "vibe",
+     "empty": END},
+)
 g.add_edge("vibe", "styles")
 g.add_edge("styles", "prompt")
 g.add_edge("prompt", "cover")
-g.add_edge("cover", END)
+g.add_edge("cover", "review")
+g.add_conditional_edges("review", route_after_review,
+                        {"approved": "save_final",
+                         "retry": "prompt",          # ← the LOOP: back to build_prompt
+                         "give_up": "give_up"})
+g.add_edge("save_final", END)
+g.add_edge("give_up", END)
 graph = g.compile()
 
+
 if __name__ == "__main__":
-    text = open("tracks.txt", encoding="utf-8").read()                # CHANGED: encoding fixes â€¢
-    final = graph.invoke({"tracklist_text": text})
-    print("\nFINAL STATE:")
-    for key, value in final.items():
-        if key != "tracklist_text":
-            print(f"  {key}: {value}")
+    config = {"configurable": {"thread_id": "run-1"}}    # the "ticket number" for this job
+    text = open("tracks.txt", encoding="utf-8").read()
+    graph.invoke({"tracklist_text": text}, config)
+
+    while True:
+        snap = graph.get_state(config)                    # where is the graph now?
+        if not snap.next:                                 # nothing left to run → finished
+            break
+        info = snap.tasks[0].interrupts[0].value          # the dict passed to interrupt()
+        print(f"\nAttempt {info['attempt']}: '{info['title']}' → open {info['cover_path']}")
+        answer = input("Approve? (y / or type what to change): ").strip()
+        if answer.lower() == "y":
+            graph.invoke(Command(resume={"approved": True}), config)
+        else:
+            graph.invoke(Command(resume={"approved": False, "feedback": answer}), config)
+
+    final = graph.get_state(config).values
+    print("\nSTATUS:", final.get("status"))
+    print("FEEDBACK USED:", final.get("feedback_history"))
