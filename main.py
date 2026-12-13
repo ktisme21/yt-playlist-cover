@@ -13,32 +13,37 @@ from langchain_core.documents import Document
 NOISE = re.compile(r"\s*[\(\[][^\)\]]*(official|video|audio|lyric|4k|hd|mv)[^\)\]]*[\)\]]",
                    re.IGNORECASE)
 
+#  cleaning and splitting functions
 def clean_title(title):
     title = NOISE.sub("", title)       # remove (Official Video), [4K], (Lyrics) ...
     return title.strip()
 
-def split_artist(track):                                   # NEW
+def split_artist(track):
     if " - " in track:
         artist, song = track.split(" - ", 1)
         return artist.strip(), song.strip()
     return "", track.strip()
 
+def split_names(artist):
+    artist = re.sub(r"\(.*?\)", "", artist)                         # drop "(of Red Velvet)"
+    parts = re.split(r"\s+(?:feat\.?|ft\.?|&|x|and|with)\s+|,", artist, flags=re.IGNORECASE)
+    return [p.strip() for p in parts if p.strip()]
+
 def fetch_tracks(state):                                   # CHANGED: no longer fake
     text = state.get("tracklist_text", "")
     tracks = [clean_title(line) for line in text.splitlines()]
     tracks = [t for t in tracks if t]                      # drop empty lines
-    artists = sorted({split_artist(t)[0] for t in tracks} - {""})
+    artists = sorted({name for t in tracks for name in split_names(split_artist(t)[0])})
     print("fetched", len(tracks), "tracks; artists:", artists)
     return {"tracks": tracks, "artists": artists}
 
 # node 1
 class VibeOutput(BaseModel):
-    title: str = Field(description="Short, original playlist title in Gen Z slang, 5-7 words. Never an artist or song name")
-    mood: list[str] = Field(description="list of moods, e.g. ['romantic', 'upbeat', 'nostalgic']")
-    genre: str = Field(description="Main genre")
-    palette: list[str] = Field(description="list of hex colors, e.g. ['#ff0000', '#00ff00']")
-    subject: str = Field(description="main subject of the cover, e.g. 'a car', 'a city skyline', 'a person', 'a cartoon'")
-
+    title: str = Field(description="Original playlist title in Gen Z slang, 3-6 words. Never an artist or song name")
+    mood: list[str] = Field(description="3-5 plain English mood ADJECTIVES, e.g. ['energetic', 'confident', 'playful']. Not colours")
+    genre: str = Field(description="The real music genre in plain words, e.g. 'k-pop', 'synthwave', 'lo-fi'. No slang")
+    palette: list[str] = Field(description="2-4 hex colour codes starting with #, e.g. ['#FF2E88', '#1B1B3A']")
+    subject: str = Field(description="ONE object or scene, max 12 words, e.g. 'a glossy cherry ice cream'. No people, faces, text, lyrics or screens with words")
 
 class State(TypedDict, total=False):
     tracklist_text: str                                    # NEW: the input
@@ -64,15 +69,30 @@ vibe_llm = ChatOllama(model="llama3.2", temperature=0.9).with_structured_output(
 # print(result)
 # print(result.title, "|", result.genre)
 
+HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
+
+def vibe_problems(v):
+    problems = []
+    if not all(HEX.match(c) for c in v.palette):
+        problems.append("palette must be hex codes like #FF2E88")
+    if any(m.startswith(("#", "$")) for m in v.mood):
+        problems.append("mood must be words, not colours")
+    if len(v.subject.split()) > 15:
+        problems.append("subject must be max 12 words")
+    return problems
 
 def analyze_vibe(state):
     tracklist = "\n".join(state["tracks"])
-    result = vibe_llm.invoke([
-        SystemMessage(content=SYSTEM),
-        HumanMessage(content=f"Tracklist:\n{tracklist}"),
-    ])
-    print("vibe", result)
-    return {"vibe": result.model_dump()}  # real_result
+    messages = [SystemMessage(content=SYSTEM), HumanMessage(content=f"Tracklist:\n{tracklist}")]
+    for attempt in range(3):                              # up to 3 tries
+        result = vibe_llm.invoke(messages)
+        problems = vibe_problems(result)
+        if not problems:
+            break
+        print(f"vibe attempt {attempt + 1} rejected:", problems)
+        messages.append(HumanMessage(content="Fix these problems: " + "; ".join(problems)))
+    print("vibe:", result)
+    return {"vibe": result.model_dump()}
 
 
 #  node 2: styles
@@ -145,7 +165,7 @@ def build_prompt(state):
         HumanMessage(content=user_msg)
     ])
     prompt = remove_names(result.content, state["artists"])
-    prompt += "No text, letters, words, logos, people, faces or real names."
+    prompt += " No text, no letters, no people. Square 1:1 composition."
     print("image prompt:", prompt)
     return {"image_prompt": prompt}
 
