@@ -14,6 +14,7 @@ from langchain_ollama import ChatOllama, OllamaEmbeddings
 from langchain_chroma import Chroma
 from langchain_core.documents import Document
 from langgraph.types import interrupt, Command
+from langgraph.checkpoint.memory import MemorySaver
 
 
 NOISE = re.compile(r"\s*[\(\[][^\)\]]*(official|video|audio|lyric|4k|hd|mv)[^\)\]]*[\)\]]",
@@ -36,12 +37,14 @@ def split_names(artist):
     return [p.strip() for p in parts if p.strip()]
 
 def fetch_tracks(state):
-    if not tracks:
-        print("no tracks found in state; did you forget to set tracklist_text?")
     text = state.get("tracklist_text", "")
     tracks = [clean_title(line) for line in text.splitlines()]
     tracks = [t for t in tracks if t]                      # drop empty lines
     artists = sorted({name for t in tracks for name in split_names(split_artist(t)[0])})
+
+    if not tracks:
+        print("no tracks found in state; did you forget to set tracklist_text?")
+
     print("fetched", len(tracks), "tracks; artists:", artists)
     return {"tracks": tracks, "artists": artists}
 
@@ -66,7 +69,7 @@ class State(TypedDict, total=False):
     styles: list[dict]
     cover_path: str
     image_prompt: str 
-    attempts: int
+    attempt: int
     cover_path: str
     approved: bool
     feedback_history: Annotated[list[str], operator.add]
@@ -325,7 +328,7 @@ g.add_conditional_edges("review", route_after_review,
                          "give_up": "give_up"})
 g.add_edge("save_final", END)
 g.add_edge("give_up", END)
-graph = g.compile()
+graph = g.compile(checkpointer=MemorySaver())
 
 
 if __name__ == "__main__":
