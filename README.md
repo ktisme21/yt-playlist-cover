@@ -103,6 +103,13 @@ lessons
 - code handles exact things (colours, text, size); the AI handles creative things (the picture)
 - separate the replaceable part (background) from the fixed part (title, saving)
 
+choose React as frontend  (fullstack > notebook (streamlit))
+
+frontend part
+- create run_id make sure no overwrite image
+- build api and test with react app/postman first
+- build react with javascript
+- run
 
 goal: reinforcement learning/other learning (like/dislike)
 
