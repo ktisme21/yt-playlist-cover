@@ -15,3 +15,4 @@ class State(TypedDict, total=False):
     feedback_history: Annotated[list[str], operator.add]
     final_path: str
     status: str
+    run_id: str

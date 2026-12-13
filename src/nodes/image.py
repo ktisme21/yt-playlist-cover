@@ -68,8 +68,8 @@ def generate_cover(state):
     img = make_background(vibe["palette"])     # later: replace with a real AI image from state["image_prompt"]
     img = add_title(img, vibe["title"])
 
-    path = config.OUTPUT_DIR / f"attempt_{state['attempt']}.jpg"
-    path.parent.mkdir(exist_ok=True)           # create the outputs/ folder if it doesn't exist
+    path = config.OUTPUT_DIR / state.get("run_id", "run") / f"attempt_{state['attempt']}.jpg"
+    path.parent.mkdir(parents=True, exist_ok=True)
     img.save(path, "JPEG", quality=90)
     print("saved cover:", path)
     return {"cover_path": str(path)}

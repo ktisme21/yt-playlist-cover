@@ -16,7 +16,7 @@ def human_review(state):
             "feedback_history": [f"attempt {state['attempt']}: {fb}"]}
 
 def save_final(state):
-    final = config.OUTPUT_DIR / "final_cover.jpg"
+    final = config.OUTPUT_DIR / state.get("run_id", "run") / "final_cover.jpg"
     shutil.copyfile(state["cover_path"], final)      # copy the approved attempt
     print("approved! saved:", final)
     return {"final_path": str(final), "status": "approved"}
