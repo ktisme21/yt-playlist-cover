@@ -47,6 +47,7 @@ class State(TypedDict, total=False):
     vibe: dict
     styles: list[dict]
     cover_path: str
+    image_prompt: str 
 
 SYSTEM = """You are a music curator and album-art director. From a playlist's tracklist, describe its overall vibe for a cover image.
 Rules:
@@ -113,11 +114,47 @@ def retrieve_styles(state):                                 # NEW: the actual no
     print("styles:", styles)
     return {"styles": styles}
 
+def remove_names(text, names):
+    for name in sorted(names, key=len, reverse=True):
+        if len(name) >= 3:
+            text = re.sub(re.escape(name), "", text, flags=re.IGNORECASE)
+    return re.sub(r"\s{2,}", " ", text).strip()
+
+PROMPT_SYSTEM = """You write prompts for an image generator that makes square music-playlist covers.
+Rules:
+- Describe ONE clear subject, the background, lighting, colours and art style.
+- Cartoon style with a limited colour palette.
+- Leave a calm, empty area at the bottom for a title (it is added later).
+- NEVER ask for text, letters, words, logos, people, faces or real names.
+- Write ONE paragraph of 40-80 words. Output only the prompt."""
+
+prompt_llm = ChatOllama(model="llama3.2", temperature=0.5)
+
+def build_prompt(state):
+    v = state["vibe"]
+    user_msg = (
+        f"Mood: {', '.join(v['mood'])}\n"
+        f"Genre: {v['genre']}\n"
+        f"Palette: {', '.join(v['palette'])}\n"
+        f"Subject: {v['subject']}\n\n"
+        "Style rules to follow:\n- " + "\n- ".join(state["styles"])
+        
+    )
+    result = prompt_llm.invoke([
+        SystemMessage(content=PROMPT_SYSTEM),
+        HumanMessage(content=user_msg)
+    ])
+    prompt = remove_names(result.content, state["artists"])
+    prompt += "No text, letters, words, logos, people, faces or real names."
+    print("image prompt:", prompt)
+    return {"image_prompt": prompt}
+
 def generate_cover(state):
-    print("cover for", state["vibe"]["title"])
+    print("cover for", state["vibe"]["title"], "| prompt length:", len(state["image_prompt"]))
     return {"cover_path": "cover.jpg"}
 
 g = StateGraph(State)
+g.add_node("prompt", build_prompt)
 g.add_node("fetch", fetch_tracks)
 g.add_node("vibe", analyze_vibe)
 g.add_node("styles", retrieve_styles)
@@ -125,7 +162,8 @@ g.add_node("cover", generate_cover)
 g.add_edge(START, "fetch")
 g.add_edge("fetch", "vibe")
 g.add_edge("vibe", "styles")
-g.add_edge("styles", "cover")    
+g.add_edge("styles", "prompt")
+g.add_edge("prompt", "cover")
 g.add_edge("cover", END)
 graph = g.compile()
 
