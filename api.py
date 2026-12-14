@@ -83,6 +83,7 @@ def get_job(job_id: str):
 
 @app.post("/api/covers/{job_id}/review")
 def review_job(job_id: str, req: ReviewRequest):
+    job_view(job_id)                                   # NEW: raises 404 if the job doesn't exist
     if not pending_review(graph, cfg(job_id)):
         raise HTTPException(409, "This job is not waiting for a review")
     run_graph(Command(resume=req.model_dump()), job_id)
