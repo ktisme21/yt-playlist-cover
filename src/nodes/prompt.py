@@ -10,12 +10,14 @@ def remove_names(text, names):
             text = re.sub(re.escape(name), "", text, flags=re.IGNORECASE)
     return re.sub(r"\s{2,}", " ", text).strip()
 
-
 PROMPT_SYSTEM = """You write prompts for an image generator that makes square music-playlist covers.
 Rules:
-- Describe ONE clear subject, the background, lighting, colours and art style.
-- Design a text styles title area at the bottom (it is added later).
-- NEVER ask for text, letters, words, logos, people, faces or real names.
+- Art style: classical art like byznantine mosaics, rococo, pop art, or renaissance paintings, with
+  bold dark outlines, flat overlapping planes, visible painterly texture.
+- Describe ONE clear subject (an object or still life, e.g. ship, an cartoon character, mountain),
+  plus the background, lighting and colours.
+- NEVER include any other logos, people or faces.
+- Describe colours with words, never hex codes.
 - Write ONE paragraph of 40-80 words. Output only the prompt."""
 
 prompt_llm = ChatOllama(model=config.CHAT_MODEL, temperature=0.5, keep_alive=0)

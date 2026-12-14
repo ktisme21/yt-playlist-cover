@@ -27,7 +27,7 @@ def build_index(db):
     if not rows:
         raise SystemExit("data/styles.jsonl is empty: did you save it?")
     docs = [Document(page_content=f"{r['genres']} | {r['moods']} | {r['text']}",
-                     metadata={"genres": r["genres"], "rule": r["text"]})
+                     metadata={"type": r["type"], "genres": r["genres"], "rule": r["text"]})   # + type
             for r in rows]
     db.add_documents(docs, ids=[r["id"] for r in rows])
     print("indexed", len(docs), "styles")
@@ -45,8 +45,19 @@ def retrieve_styles(state):
     db = get_db()
     v = state["vibe"]
     query = f"{v['genre']} | {', '.join(v['mood'])} | {v['subject']}"
-    hits = db.similarity_search(query, k=3)
-    styles = [h.metadata["rule"] for h in hits]
-    print("query:", query)
-    print("styles:", styles)
+    mode = state.get("art_mode", config.ART_MODE)       # the front end can override it later
+
+    scenes = db.similarity_search(query, k=2, filter={"type": "scene"})
+    styles = [f"SCENE IDEA: {d.metadata['rule']}" for d in scenes]
+
+    art = []
+    if mode == "art":
+        art = db.similarity_search(query, k=1, filter={"type": "art"})
+    elif mode == "auto":
+        best = db.similarity_search(query, k=1)          # no filter: best match of ANY type
+        if best and best[0].metadata["type"] == "art":
+            art = best
+
+    styles = [f"ART STYLE: {d.metadata['rule']}" for d in art] + styles
+    print(f"mode={mode} | styles:", styles)
     return {"styles": styles}

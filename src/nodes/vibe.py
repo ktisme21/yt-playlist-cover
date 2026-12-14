@@ -15,9 +15,9 @@ class VibeOutput(BaseModel):
 
 SYSTEM = """You are a music curator and album-art director. From a playlist's tracklist, describe its overall vibe for a cover image.
 Rules:
-- The title must be original, in Gen Z slang.
+- The title must be original with sound like a viral, modern internet meme—using deadpan irony, absurd humor, or a hyper-specific relatable mood.
 - The subject must be ONE object or scene. Never brands, logos or text.
-- It must be in cartoon style, with a limited color palette."""
+- It must be in classical style, with a limited color palette."""
 
 vibe_llm = ChatOllama(model="llama3.2", temperature=0.5, keep_alive = 0).with_structured_output(VibeOutput)
 

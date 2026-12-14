@@ -85,8 +85,9 @@ def generate_image(prompt, palette, seed):
 
 def generate_cover(state):
     vibe = state["vibe"]
-    img = generate_image(state["image_prompt"], vibe["palette"], seed=state["attempt"])     # later: replace with a real AI image from state["image_prompt"]
-    img = add_title(img, vibe["title"])
+    img = generate_image(state["image_prompt"], vibe["palette"], seed=state["attempt"])
+    if config.TITLE_MODE == "overlay" or config.IMAGE_PROVIDER == "mock":
+        img = add_title(img, vibe["title"], vibe["palette"])     # the mock gradient has no text
 
     path = config.OUTPUT_DIR / state.get("run_id", "run") / f"attempt_{state['attempt']}.jpg"
     path.parent.mkdir(parents=True, exist_ok=True)

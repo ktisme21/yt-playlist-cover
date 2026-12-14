@@ -131,6 +131,8 @@ downloaded vite: files default created -> move original code to new code
 -> improve the image generated. fine tuning? change model? flux schell from hugging face , testing... 
 flux schell -> text to image model
 
+probkem: llm guessing from names to build genre and title. use grounding to give llm facts from a music database (last.fm)
+
 
 goal: reinforcement learning/other learning (like/dislike)
 

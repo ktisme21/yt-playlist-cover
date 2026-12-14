@@ -37,3 +37,8 @@ OUTPUT_DIR = ROOT / "outputs"
 
 IMAGE_PROVIDER = "local"        # "mock" = the old gradient (used by the tests), "local" = the GPU model
 IMAGE_MODEL = "black-forest-labs/FLUX.1-schnell"  # local GPU model, downloaded automatically by diffusers
+
+TITLE_MODE = "model"      # "model" = FLUX draws it, "overlay" = Pillow draws it
+
+ART_MODE = "auto"
+MAX_LOOKUPS = 10 
