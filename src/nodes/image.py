@@ -2,6 +2,8 @@ import random
 import textwrap
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from src import config
+import torch
+from diffusers import FluxPipeline
 
 # node 3: generate cover image          
 SIZE = config.COVER_SIZE
@@ -62,10 +64,28 @@ def add_title(img, title):
         y += line_h
     return img
 
+_pipe = None                                   # the model is loaded ONCE, on first use
+
+def get_pipe():
+    global _pipe
+    if _pipe is None:
+        
+        print("loading image model (first time only)...")
+        _pipe = FluxPipeline.from_pretrained(config.IMAGE_MODEL, dtype=torch.bfloat16)
+        _pipe.enable_model_cpu_offload()
+    return _pipe
+
+def generate_image(prompt, palette, seed):
+    if config.IMAGE_PROVIDER == "local":
+        import torch
+        return get_pipe()(prompt, num_inference_steps=4, guidance_scale=0.0,
+                          width=1024, height=1024, max_sequence_length=256,
+                          generator=torch.Generator("cpu").manual_seed(seed)).images[0]
+    return make_background(palette)            # mock
 
 def generate_cover(state):
     vibe = state["vibe"]
-    img = make_background(vibe["palette"])     # later: replace with a real AI image from state["image_prompt"]
+    img = generate_image(state["image_prompt"], vibe["palette"], seed=state["attempt"])     # later: replace with a real AI image from state["image_prompt"]
     img = add_title(img, vibe["title"])
 
     path = config.OUTPUT_DIR / state.get("run_id", "run") / f"attempt_{state['attempt']}.jpg"

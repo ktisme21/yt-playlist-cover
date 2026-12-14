@@ -14,12 +14,11 @@ def remove_names(text, names):
 PROMPT_SYSTEM = """You write prompts for an image generator that makes square music-playlist covers.
 Rules:
 - Describe ONE clear subject, the background, lighting, colours and art style.
-- Cartoon style with a limited colour palette.
-- Leave a calm, empty area at the bottom for a title (it is added later).
+- Design a text styles title area at the bottom (it is added later).
 - NEVER ask for text, letters, words, logos, people, faces or real names.
 - Write ONE paragraph of 40-80 words. Output only the prompt."""
 
-prompt_llm = ChatOllama(model=config.CHAT_MODEL, temperature=0.5)
+prompt_llm = ChatOllama(model=config.CHAT_MODEL, temperature=0.5, keep_alive=0)
 
 def build_prompt(state):
     v = state["vibe"]

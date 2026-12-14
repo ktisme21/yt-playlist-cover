@@ -34,3 +34,6 @@ STYLES_TOP_K = 3
 MAX_ATTEMPTS = 3
 
 OUTPUT_DIR = ROOT / "outputs"
+
+IMAGE_PROVIDER = "local"        # "mock" = the old gradient (used by the tests), "local" = the GPU model
+IMAGE_MODEL = "black-forest-labs/FLUX.1-schnell"  # local GPU model, downloaded automatically by diffusers

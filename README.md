@@ -128,7 +128,8 @@ npm run dev
 
 downloaded vite: files default created -> move original code to new code
 
--> improve the image generated. fine tuning? change model? hugging face mb
+-> improve the image generated. fine tuning? change model? flux schell from hugging face , testing... 
+flux schell -> text to image model
 
 
 goal: reinforcement learning/other learning (like/dislike)
