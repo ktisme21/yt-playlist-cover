@@ -111,6 +111,26 @@ frontend part
 - build react with javascript
 - run
 
+
+click 👎 "warmer colours"
+  REACT     review(false) → fetch POST /api/covers/a1b2c3d4/review  {"approved":false,"feedback":"warmer colours"}
+  PROXY     Vite forwards it to localhost:8000
+  FASTAPI   ReviewRequest validates the JSON → graph.invoke(Command(resume=...))
+  GRAPH     human_review continues → route: retry → build_prompt → generate_cover → interrupt (paused)
+  FASTAPI   job_view → {"stage":"review","attempt":2,"cover_url":"/outputs/a1b2c3d4/attempt_2.jpg",...}
+  REACT     setJob(data) → page redraws → <img> loads attempt 2 through the proxy
+
+
+run terminal 1: uvicorn api:app --reload --port 8000
+
+run terminal 2: cd frontend
+npm run dev
+
+downloaded vite: files default created -> move original code to new code
+
+-> improve the image generated. fine tuning? change model? hugging face mb
+
+
 goal: reinforcement learning/other learning (like/dislike)
 
 
