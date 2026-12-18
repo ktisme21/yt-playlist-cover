@@ -133,6 +133,10 @@ flux schell -> text to image model
 
 probkem: llm guessing from names to build genre and title. use grounding to give llm facts from a music database (last.fm)
 
+problem: system gave the wrong genre
+root cause 1: llm guess the song names alone, it doesnt recognise other languages
+root cause 2:
+
 
 goal: reinforcement learning/other learning (like/dislike)
 

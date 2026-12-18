@@ -16,3 +16,4 @@ class State(TypedDict, total=False):
     final_path: str
     status: str
     run_id: str
+    top_tags: list[str]
