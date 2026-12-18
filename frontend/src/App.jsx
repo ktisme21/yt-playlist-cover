@@ -7,6 +7,7 @@ export default function App() {
   const [feedback, setFeedback] = useState("");  // the "what should change?" box
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [url, setUrl] = useState("");
 
   // one helper for every POST request
   async function post(url, body) {
@@ -29,7 +30,7 @@ export default function App() {
     }
   }
 
-  const start = () => post("/api/covers", { tracklist_text: text });
+  const start = () => post("/api/covers", { playlist_url: url, tracklist_text: text });
   const review = (approved) =>
     post(`/api/covers/${job.job_id}/review`, { approved, feedback });
 
@@ -37,13 +38,19 @@ export default function App() {
     <main className="app">
       <h1>🎵 Playlist Cover Agent</h1>
 
+      <input
+        type="url"
+        placeholder="YouTube playlist URL"
+        value={url}
+        onChange={(e) => setUrl(e.target.value)}
+      />
       <textarea
         rows={8}
         placeholder="Paste a tracklist, one 'Artist - Song' per line"
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
-      <button onClick={start} disabled={loading || !text.trim()}>
+      <button onClick={start} disabled={loading || (!text.trim() && !url.trim())}>
         Generate cover
       </button>
 

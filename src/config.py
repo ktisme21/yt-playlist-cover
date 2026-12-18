@@ -46,3 +46,6 @@ TITLE_MODE = "model"      # "model" = FLUX draws it, "overlay" = Pillow draws it
 
 ART_MODE = "auto"
 MAX_LOOKUPS = 10 
+
+YOUTUBE_API_KEY = os.getenv("AIzaSyBf8UvYgsCOtwRgyPJZPBvoukC4EquZYGY", "")
+MAX_TRACKS = 100

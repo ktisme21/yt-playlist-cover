@@ -18,7 +18,8 @@ app.mount("/outputs", StaticFiles(directory=config.OUTPUT_DIR), name="outputs") 
 
 # ---------- what the front end sends ----------
 class StartRequest(BaseModel):
-    tracklist_text: str
+    playlist_url: str = ""
+    tracklist_text: str = ""
 
 class ReviewRequest(BaseModel):
     approved: bool
@@ -77,7 +78,8 @@ def job_view(job_id):
 @app.post("/api/covers")
 def start_job(req: StartRequest):
     job_id = uuid.uuid4().hex[:8]
-    run_graph({"tracklist_text": req.tracklist_text, "run_id": job_id}, job_id)
+    run_graph({"playlist_url": req.playlist_url, "tracklist_text": req.tracklist_text,
+               "run_id": job_id}, job_id)
     return job_view(job_id)
 
 @app.get("/api/covers/{job_id}")

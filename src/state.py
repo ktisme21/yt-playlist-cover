@@ -17,3 +17,4 @@ class State(TypedDict, total=False):
     status: str
     run_id: str
     top_tags: list[str]
+    playlist_url: str
