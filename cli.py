@@ -7,7 +7,7 @@ def main():
     run_id = str(uuid.uuid4())[:8]
     cfg = {"configurable": {"thread_id": run_id}}
     text = open("tracks.txt", encoding="utf-8").read()
-    graph.invoke({"tracklist_text": req.tracklist_text, "run_id": job_id, "art_mode": req.art_mode}, ...)
+    graph.invoke({"tracklist_text": text, "run_id": run_id, "art_mode": "auto"}, cfg)
 
     while info := pending_review(graph, cfg):
         print(f"\nAttempt {info['attempt']}: '{info['title']}' → open {info['cover_path']}")
