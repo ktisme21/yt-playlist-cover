@@ -1,7 +1,7 @@
 # 🎵 AI Generated Playlist Cover
 
 A LangGraph agent that turns a playlist into an original cover image.
-It reads the tracklist, looks up the real genre online, works out the vibe with an LLM,
+It reads the tracklist from a YouTube / YouTube Music playlist link (or a pasted list), looks up the real genre online, works out the vibe with an LLM,
 retrieves matching visual styles from a vector database (RAG), generates the image locally,
 and lets you approve or reject it with feedback before you download it.
 
@@ -12,6 +12,8 @@ Everything runs locally: LLMs through **Ollama**, images through **SDXL-Turbo** 
 ## Architecture
 
 ```
+YouTube playlist link (or pasted tracklist)
+            │
                          ┌──────────────── LangGraph ────────────────┐
 START → fetch_tracks ──[playlist_track == 0]──→ END
             │
@@ -49,7 +51,7 @@ analyze vibe, generate title (llm node 1) -> retrieve visual trends (rag+db node
 
 generate cover 1:1 (image api + pillow title -> jpeg) -> review (yes/no) -> approved -> publish back/download, end
 ```
-What changed from the plan: the input is a pasted tracklist (YouTube API reading is future work),
+What changed from the plan: the playlist is read with the YouTube Data API (a pasted tracklist also works),,
 an online genre lookup node was added before the vibe, and the result is downloaded instead of
 published back to YouTube Music.
 
@@ -60,6 +62,7 @@ published back to YouTube Music.
 | Agent / orchestration | LangGraph (StateGraph, conditional edges, `interrupt`, MemorySaver checkpointer) |
 | LLM calls | LangChain + Ollama (`llama3.2`), Pydantic structured output |
 | Genre grounding | iTunes Search API (free, no key) |
+| Playlist input | YouTube Data API v3 (`playlistItems.list`, API key) |
 | RAG | ChromaDB + `nomic-embed-text` embeddings, `data/styles.jsonl` (51 style cards) |
 | Image | SDXL-Turbo via `diffusers` on an RTX 5070 Ti, Pillow for the title |
 | Back end | FastAPI |
@@ -68,6 +71,14 @@ published back to YouTube Music.
 ## How to run
 
 You need: Python venv, Ollama, Node.js, an NVIDIA GPU for real images (or `IMAGE_PROVIDER = "mock"`).
+**YouTube API key (free):**
+1. console.cloud.google.com → create a project → APIs & Services → Library → enable **YouTube Data API v3**
+2. Credentials → Create credentials → **API key** (choose **Public data**), and restrict it to YouTube Data API v3
+3. Create a `.env` file in the project root:
+   ```
+   YOUTUBE_API_KEY=your_key_here
+   ```
+   `.env` is in `.gitignore`, so the key never goes to GitHub.
 
 ```powershell
 ollama pull llama3.2
@@ -100,6 +111,9 @@ Settings in `src/config.py`: `IMAGE_PROVIDER` (`"local"` / `"mock"`), `IMAGE_MOD
 ### Node 1: fetch_tracks + analyze_vibe
 
 - read track
+  - from a playlist link: YouTube Data API → song titles, 50 per page (`nextPageToken`)
+  - YouTube Music songs: title "Nightcall" + channel "Kavinsky - Topic" → "Kavinsky - Nightcall"
+  - or from a pasted tracklist (backup when there's no key / no internet)
 - clean title (regex removes `(Official Video)`, `[4K]`, `(Lyrics)`…)
 - create zero statement: if the playlist has 0 tracks → END (conditional edge)
 - split artist and song name, return → fields: `{"tracks", "artists"}`
@@ -304,6 +318,7 @@ fix in the end:
 - the small LLM (3B) sometimes needs several retries to follow the output format
 - each request waits until the cover is ready (no background jobs yet)
 - paused jobs live in memory: restarting the server clears them
+- only public or unlisted playlists can be read (private playlists would need Google sign-in / OAuth)
 
 ## Future work
 
@@ -311,7 +326,6 @@ fix in the end:
   - now: feedback is added to the next prompt within one job (no training)
   - next: save every 👍/👎 with its prompt and image as a dataset → later preference tuning
     (e.g. a LoRA on approved covers, or ranking prompts by approval rate)
-- read playlists directly with the YouTube Data API
 - vision-model auto-check before human review (random text, people, mood mismatch)
 - art-style dropdown in the React app (`ART_MODE`)
 - bigger vibe model (e.g. `qwen2.5:7b`) to reduce retries
