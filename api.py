@@ -35,12 +35,15 @@ def to_url(path):
         return None
     return "/outputs/" + Path(path).relative_to(config.OUTPUT_DIR).as_posix()
 
+import traceback
+
 def run_graph(payload, job_id):
     try:
         graph.invoke(payload, cfg(job_id))
-    except Exception as e:                             # e.g. Ollama not running
+    except Exception as e:
+        traceback.print_exc()                    # NEW: full error + line number in the terminal
         raise HTTPException(503, f"Agent failed: {type(e).__name__}: {e}")
-
+    
 def job_view(job_id):
     """Turn the graph state into a small JSON answer for the front end."""
     snap = graph.get_state(cfg(job_id))
